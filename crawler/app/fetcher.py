@@ -116,7 +116,7 @@ class Fetcher:
 
         return parser.can_fetch(USER_AGENT, url)
 
-    async def fetch(self, url: str) -> tuple[str, str, int] | None:
+    async def fetch(self, url: str) -> tuple[str, str, int, str] | None:
         # Check robots.txt
         if not await self._is_allowed(url):
             logger.info("Url disallowed: %s", url)
@@ -164,7 +164,9 @@ class Fetcher:
                         except LookupError:
                             content = raw.decode("utf-8", errors="replace")
 
-                        return content_type, content, status
+                        # Final URL after redirects for relative links resolution
+                        final_url = str(resp.url)
+                        return content_type, content, status, final_url
 
                     if status in (429, 503):
                         retry_after = self._parse_retry_after(

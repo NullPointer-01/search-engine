@@ -119,7 +119,7 @@ class Crawler:
         if result is None:
             return
 
-        content_type, content, status_code = result
+        content_type, content, status_code, final_url = result
 
         try:
             self._store.save_raw_page(
@@ -131,7 +131,8 @@ class Crawler:
             logger.exception("Error while saving page in store, url = %s", norm_url)
 
         try:
-            title, description, body, outgoing_urls = extract(norm_url, content)
+            # Use final_url to resolve relative links
+            title, description, body, outgoing_urls = extract(final_url, content)
         except Exception:
             logger.exception("Error while extracting page, url = %s", norm_url)
             return
