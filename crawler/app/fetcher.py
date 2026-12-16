@@ -1,13 +1,12 @@
 import asyncio
 import aiohttp
-import hashlib
 import logging
 import random
 import time
 
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlparse, urlunparse, urlencode, parse_qs
+from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
 from .config import (
     MAX_RETRIES,
@@ -26,35 +25,6 @@ from .config import (
 logger = logging.getLogger(__name__)
 
 _RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
-_STRIPPED_PARAMS = frozenset(
-    {
-        "utm_source",
-        "utm_medium",
-        "utm_campaign",
-        "utm_term",
-        "utm_content",
-        "fbclid",
-        "ref",
-    }
-)
-
-
-def normalize_url(url: str) -> str:
-    parsed = urlparse(url.strip())
-    scheme = parsed.scheme.lower() or "https"
-    netloc = parsed.netloc.lower()
-    path = parsed.path.rstrip("/") or ""
-    params_dict = parse_qs(parsed.query, keep_blank_values=False)
-    filtered = {k: v for k, v in params_dict.items() if k not in _STRIPPED_PARAMS}
-    clean_query = urlencode(sorted(filtered.items()), doseq=True)
-
-    return urlunparse((scheme, netloc, path, "", clean_query, ""))
-
-
-def get_url_hash(url: str) -> str:
-    return hashlib.sha256(url.encode()).hexdigest()
-
-
 class Fetcher:
     def __init__(self):
         self._session: aiohttp.ClientSession = None
@@ -240,7 +210,7 @@ class Fetcher:
         logger.error("Fetch failed url=%s", url)
         return None
 
-    def parse_retry_after(value: str | None) -> float:
+    def _parse_retry_after(self, value: str | None) -> float:
         if not value:
             return 0.0
 

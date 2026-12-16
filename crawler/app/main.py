@@ -2,11 +2,13 @@ import asyncio
 import logging
 from collections import deque
 from datetime import datetime, timezone
-from .fetcher import Fetcher, normalize_url, get_url_hash
-from .extractor import extract
+from .fetcher import Fetcher
 from .store import Store
 from .indexer import Indexer
 from urllib.parse import urlparse
+
+from common.urls import normalize_url, get_url_hash
+from common.extractor import extract
 
 from .config import (
     CASSANDRA_HOST,
