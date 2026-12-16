@@ -9,17 +9,27 @@ _STRIPPED_PARAMS = frozenset(
         "utm_term",
         "utm_content",
         "fbclid",
-        "ref",
     }
 )
 
+_DEFAULT_PORTS = {"http": ":80", "https": ":443"}
+
 
 def normalize_url(url: str) -> str:
+    # (RFC 3986 scheme-based normalization).
     parsed = urlparse(url.strip())
     scheme = parsed.scheme.lower() or "https"
+
     netloc = parsed.netloc.lower()
-    path = parsed.path.rstrip("/") or ""
-    params_dict = parse_qs(parsed.query, keep_blank_values=False)
+    default_port = _DEFAULT_PORTS.get(scheme)
+    if default_port and netloc.endswith(default_port):
+        netloc = netloc[: -len(default_port)]
+
+    # Keep a non-root trailing slash, it may be a distinct resource
+    path = "" if parsed.path == "/" else parsed.path
+
+    # Keep valueless params
+    params_dict = parse_qs(parsed.query, keep_blank_values=True)
     filtered = {k: v for k, v in params_dict.items() if k not in _STRIPPED_PARAMS}
     clean_query = urlencode(sorted(filtered.items()), doseq=True)
 
