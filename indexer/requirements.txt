@@ -1,0 +1,5 @@
+aiokafka>=0.10,<1
+boto3>=1.34,<2
+elasticsearch>=8.11,<9
+beautifulsoup4>=4.12,<5
+lxml>=5.0
