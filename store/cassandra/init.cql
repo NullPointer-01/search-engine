@@ -5,9 +5,14 @@ CREATE TABLE IF NOT EXISTS search.pages (
   url_hash TEXT PRIMARY KEY,
   url TEXT,
   content_type TEXT,
-  content TEXT,
+  content_hash TEXT,
   status_code INT,
   created_at TIMESTAMP,
   last_crawled_at TIMESTAMP,
   indexed_at TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS search.content_hashes (
+  content_hash TEXT PRIMARY KEY,
+  url_hash TEXT
 );
