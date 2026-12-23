@@ -4,7 +4,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-from config import (
+from common.config import (
     S3_ACCESS_KEY,
     S3_ENDPOINT_URL,
     S3_REGION,

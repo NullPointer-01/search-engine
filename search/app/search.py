@@ -1,7 +1,7 @@
 from elasticsearch import Elasticsearch
-from .models import Highlight, SearchHit
+from search.app.models import Highlight, SearchHit
 
-from .config import (
+from search.app.config import (
     HIGHLIGHT_FRAGMENTS_COUNT,
     HIGHLIGHT_FRAGMENTS_SIZE,
     HIGHLIGHT_MAX_ANALYZED_CHARS,

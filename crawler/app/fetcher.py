@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
-from .config import (
+from crawler.app.config import (
     MAX_RETRIES,
     RETRY_BACKOFF,
     FETCH_TIMEOUT,

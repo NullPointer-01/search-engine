@@ -2,16 +2,16 @@ import asyncio
 import logging
 from collections import deque
 from datetime import datetime, timezone
-from .fetcher import Fetcher
-from .store import Store
-from .indexer import Indexer
+from crawler.app.fetcher import Fetcher
+from crawler.app.store import Store
+from crawler.app.indexer import Indexer
 from urllib.parse import urlparse
 
 from common.urls import normalize_url, get_url_hash
 from common.extractor import extract
 from common.blobstore import BlobStore
 
-from .config import (
+from crawler.app.config import (
     CASSANDRA_HOST,
     CASSANDRA_PORT,
     CASSANDRA_KEYSPACE,

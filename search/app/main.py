@@ -10,10 +10,10 @@ from fastapi.staticfiles import StaticFiles
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
-from .models import SearchResponse
-from .search import SearchClient
+from search.app.models import SearchResponse
+from search.app.search import SearchClient
 
-from .config import (
+from search.app.config import (
     ES_HOST,
     ES_PORT,
     ES_INDEX,
