@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 from common.urls import normalize_url, get_url_hash
 from common.extractor import extract
+from common.blobstore import BlobStore
 
 from .config import (
     CASSANDRA_HOST,
@@ -33,10 +34,13 @@ logger = logging.getLogger(__name__)
 
 
 class Crawler:
-    def __init__(self, store: Store, indexer: Indexer, fetcher: Fetcher):
+    def __init__(
+        self, store: Store, indexer: Indexer, fetcher: Fetcher, blobstore: BlobStore
+    ):
         self._store = store
         self._indexer = indexer
         self._fetcher = fetcher
+        self._blobstore = blobstore
 
         self._queue: deque[tuple[str, int]] = deque()
         self._enqueued: set[str] = set()
@@ -121,14 +125,16 @@ class Crawler:
 
         content_type, content, status_code, final_url = result
 
+        # Blob first, then metadata
+        saved = False
         try:
+            content_hash = self._blobstore.put(url_hash, content)
             self._store.save_raw_page(
-                url_hash, norm_url, content_type, content, status_code
+                url_hash, norm_url, content_type, content_hash, status_code
             )
             saved = True
         except Exception:
-            saved = False
-            logger.exception("Error while saving page in store, url = %s", norm_url)
+            logger.exception("Error while storing page, url = %s", norm_url)
 
         try:
             # Use final_url to resolve relative links
@@ -203,7 +209,17 @@ class Crawler:
                 continue
 
             try:
-                title, description, body, _ = extract(norm_url, page["content"])
+                content = self._blobstore.get(url_hash)
+            except Exception:
+                logger.exception("Error while reading raw HTML, url = %s", norm_url)
+                continue
+
+            if content is None:
+                logger.warning("Raw HTML missing in blob store, url = %s", norm_url)
+                continue
+
+            try:
+                title, description, body, _ = extract(norm_url, content)
             except Exception:
                 logger.exception("Error while extracting page, url = %s", norm_url)
                 continue
@@ -223,7 +239,8 @@ async def run_crawler() -> None:
     store = Store(CASSANDRA_HOST, CASSANDRA_PORT, CASSANDRA_KEYSPACE)
     indexer = Indexer(ES_HOST, ES_PORT, ES_INDEX)
     fetcher = Fetcher()
-    crawler = Crawler(store, indexer, fetcher)
+    blobstore = BlobStore()
+    crawler = Crawler(store, indexer, fetcher, blobstore)
 
     try:
         await crawler.run()
