@@ -10,9 +10,17 @@ class Store:
 
         self._insert_page = self._session.prepare(
             """
-            INSERT INTO pages (url_hash, url, content_type, content_hash, status_code,
-                               created_at, last_crawled_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO pages (url_hash, url, content_type, content_hash, duplicate_of,
+                               status_code, created_at, last_crawled_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+        )
+
+        self._claim_content = self._session.prepare(
+            """
+            INSERT INTO content_hashes (content_hash, url_hash)
+            VALUES (?, ?)
+            IF NOT EXISTS
             """,
         )
 
@@ -45,14 +53,22 @@ class Store:
         url_hash: str,
         url: str,
         content_type: str,
-        content_hash: str,
+        content_hash: str | None,
         status_code: int,
+        duplicate_of: str | None = None,
     ) -> None:
         now = datetime.now(tz=timezone.utc)
         self._session.execute(
             self._insert_page,
-            (url_hash, url, content_type, content_hash, status_code, now, now),
+            (url_hash, url, content_type, content_hash, duplicate_of, status_code, now, now),
         )
+
+    def claim_content(self, content_hash: str, url_hash: str) -> str:
+        """Return the url_hash that owns this content: ours if the claim won."""
+        result = self._session.execute(self._claim_content, (content_hash, url_hash))
+        if result.was_applied:
+            return url_hash
+        return result.one().url_hash
 
     def check_exists(self, url_hash: str) -> bool:
         rows = self._session.execute(self._check_page_exists, (url_hash,))

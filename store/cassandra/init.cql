@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS search.pages (
   url TEXT,
   content_type TEXT,
   content_hash TEXT,
+  duplicate_of TEXT,
   status_code INT,
   created_at TIMESTAMP,
   last_crawled_at TIMESTAMP,

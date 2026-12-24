@@ -22,6 +22,7 @@ from crawler.app.config import (
     MAX_OUTGOING_LINKS,
     SEED_URLS,
 )
+from crawler.app.dedup import content_hash
 from crawler.app.fetcher import Fetcher
 from crawler.app.store import Store
 
@@ -122,16 +123,16 @@ class Crawler:
 
         content_type, content, status_code, final_url = result
 
-        await self._store_and_publish(
-            norm_url, url_hash, content_type, content, status_code,
-        )
-
         try:
             # Use final_url to resolve relative links
-            _, _, _, outgoing_urls = extract(final_url, content)
+            _, _, body, outgoing_urls = extract(final_url, content)
         except Exception:
             logger.exception("Error while extracting page, url = %s", norm_url)
             return
+
+        await self._store_and_publish(
+            norm_url, url_hash, content_type, content, status_code, body,
+        )
 
         # Already seen urls do not count towards the MAX_OUTGOING_LINKS cap
         if depth < MAX_DEPTH:
@@ -150,15 +151,42 @@ class Crawler:
         content_type: str,
         content: str,
         status_code: int,
+        body: str,
     ) -> None:
-        # Blob, metadata, event, then crawled_at update
-        step = "blob store"
+        # Claim content ownership, then blob, metadata, event, then crawled_at update
+        step = "content claim"
         try:
-            content_hash = self._blobstore.put(url_hash, content)
+            body_hash = content_hash(body)
+            owner = (
+                self._store.claim_content(
+                    body_hash,
+                    url_hash,
+                ) if body_hash else url_hash
+            )
+
+            if owner != url_hash:
+                # Duplicate page - Update metadata only
+                step = "duplicate metadata insert"
+                self._store.save_raw_page(
+                    url_hash,
+                    norm_url,
+                    content_type,
+                    body_hash,
+                    status_code,
+                    duplicate_of=owner,
+                )
+
+                step = "mark_crawled"
+                self._store.mark_crawled(url_hash)
+                logger.info("event=duplicate url=%s duplicate_of=%s", norm_url, owner)
+                return
+
+            step = "blob store"
+            self._blobstore.put(url_hash, content)
 
             step = "metadata insert"
             self._store.save_raw_page(
-                url_hash, norm_url, content_type, content_hash, status_code,
+                url_hash, norm_url, content_type, body_hash, status_code,
             )
 
             step = "kafka publish"

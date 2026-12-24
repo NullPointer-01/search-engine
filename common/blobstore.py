@@ -1,5 +1,3 @@
-import hashlib
-
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
@@ -30,17 +28,13 @@ class BlobStore:
             ),
         )
 
-    def put(self, key: str, content: str) -> str:
-        body = content.encode("utf-8")
-
+    def put(self, key: str, content: str) -> None:
         self._client.put_object(
             Bucket=self._bucket,
             Key=key,
-            Body=body,
+            Body=content.encode("utf-8"),
             ContentType="text/html; charset=utf-8",
         )
-
-        return hashlib.sha256(body).hexdigest()
 
     def get(self, key: str) -> str | None:
         try:
