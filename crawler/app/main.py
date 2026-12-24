@@ -15,6 +15,8 @@ from common.urls import get_url_hash, normalize_url
 from crawler.app.config import (
     ALLOWED_DOMAINS,
     BATCH_SIZE,
+    BLOOM_EXPECTED_ITEMS,
+    BLOOM_FP_RATE,
     CASSANDRA_HOST,
     CASSANDRA_KEYSPACE,
     CASSANDRA_PORT,
@@ -22,7 +24,7 @@ from crawler.app.config import (
     MAX_OUTGOING_LINKS,
     SEED_URLS,
 )
-from crawler.app.dedup import content_hash
+from crawler.app.dedup import BloomFilter, content_hash
 from crawler.app.fetcher import Fetcher
 from crawler.app.store import Store
 
@@ -40,11 +42,13 @@ class Crawler:
         fetcher: Fetcher,
         blobstore: BlobStore,
         producer: AIOKafkaProducer,
+        seen: BloomFilter,
     ):
         self._store = store
         self._fetcher = fetcher
         self._blobstore = blobstore
         self._producer = producer
+        self._seen = seen
 
         self._queue: deque[tuple[str, int]] = deque()
         self._enqueued: set[str] = set()
@@ -98,6 +102,10 @@ class Crawler:
         if ALLOWED_DOMAINS and hostname not in ALLOWED_DOMAINS:
             logger.info("Skipping restricted domain=%s, url=%s", hostname, norm_url)
             return True
+
+        # Bloom miss = never crawled, so skip the Cassandra lookup.
+        if not self._seen.contains(url_hash):
+            return False
 
         try:
             page = self._store.get_page(url_hash)
@@ -178,6 +186,7 @@ class Crawler:
 
                 step = "mark_crawled"
                 self._store.mark_crawled(url_hash)
+                self._seen.add(url_hash)
                 logger.info("event=duplicate url=%s duplicate_of=%s", norm_url, owner)
                 return
 
@@ -199,17 +208,44 @@ class Crawler:
 
             step = "mark_crawled"
             self._store.mark_crawled(url_hash)
+            self._seen.add(url_hash)
         except Exception:
             logger.exception(
                 "event=store_publish_failed step=%s url=%s", step, norm_url,
             )
 
 
+def load_seen_filter(store: Store) -> BloomFilter:
+    seen = BloomFilter(BLOOM_EXPECTED_ITEMS, BLOOM_FP_RATE)
+    started = time.monotonic()
+
+    count = 0
+    for url_hash in store.iter_crawled_url_hashes():
+        seen.add(url_hash)
+        count += 1
+
+    logger.info(
+        "event=bloom_loaded count=%d seconds=%.1f size_mb=%.1f",
+        count,
+        time.monotonic() - started,
+        len(seen.bit_array) / 1_000_000,
+    )
+    if count > BLOOM_EXPECTED_ITEMS:
+        logger.warning(
+            "event=bloom_over_capacity count=%d expected=%d",
+            count,
+            BLOOM_EXPECTED_ITEMS,
+        )
+    return seen
+
+
 async def run_crawler() -> None:
     store = Store(CASSANDRA_HOST, CASSANDRA_PORT, CASSANDRA_KEYSPACE)
+    seen = load_seen_filter(store)  # Load before crawling
+
     fetcher = Fetcher()
     producer = create_producer()
-    crawler = Crawler(store, fetcher, BlobStore(), producer)
+    crawler = Crawler(store, fetcher, BlobStore(), producer, seen)
 
     await producer.start()
     try:

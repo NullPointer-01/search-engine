@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from datetime import datetime, timezone
 
 from cassandra.cluster import Cluster
@@ -48,6 +49,13 @@ class Store:
             """,
         )
 
+        self._select_all_crawled = self._session.prepare(
+            """
+            SELECT url_hash, crawled_at
+            FROM pages
+            """,
+        )
+
     def save_raw_page(
         self,
         url_hash: str,
@@ -87,6 +95,11 @@ class Store:
     def mark_crawled(self, url_hash: str) -> None:
         now = datetime.now(tz=timezone.utc)
         self._session.execute(self._update_crawled_at, (now, url_hash))
+
+    def iter_crawled_url_hashes(self) -> Iterator[str]:
+        for row in self._session.execute(self._select_all_crawled):
+            if row.crawled_at is not None:
+                yield row.url_hash
 
 
 def _as_utc(value: datetime | None) -> datetime | None:
