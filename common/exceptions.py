@@ -1,0 +1,2 @@
+class InvalidEvent(ValueError):
+    pass

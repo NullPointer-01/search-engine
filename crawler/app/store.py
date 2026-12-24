@@ -26,16 +26,16 @@ class Store:
 
         self._select_page = self._session.prepare(
             """
-            SELECT url_hash, url, last_crawled_at, indexed_at
+            SELECT url_hash, url, last_crawled_at, crawled_at
             FROM pages
             WHERE url_hash = ?
             """,
         )
 
-        self._update_indexed_at = self._session.prepare(
+        self._update_crawled_at = self._session.prepare(
             """
             UPDATE pages
-            SET indexed_at = ?
+            SET crawled_at = ?
             WHERE url_hash = ?
             """,
         )
@@ -65,12 +65,12 @@ class Store:
         return {
             "url": row.url,
             "last_crawled_at": _as_utc(row.last_crawled_at),
-            "indexed_at": _as_utc(row.indexed_at),
+            "crawled_at": _as_utc(row.crawled_at),
         }
 
-    def mark_indexed(self, url_hash: str) -> None:
+    def mark_crawled(self, url_hash: str) -> None:
         now = datetime.now(tz=timezone.utc)
-        self._session.execute(self._update_indexed_at, (now, url_hash))
+        self._session.execute(self._update_crawled_at, (now, url_hash))
 
 
 def _as_utc(value: datetime | None) -> datetime | None:

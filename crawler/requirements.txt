@@ -2,6 +2,5 @@ aiohttp>=3.9,<4
 beautifulsoup4>=4.12,<5
 lxml>=5.0
 cassandra-driver>=3.29,<4
-elasticsearch>=8.11,<9
 aiokafka>=0.10,<1
 boto3>=1.34,<2

@@ -5,11 +5,6 @@ CASSANDRA_HOST = os.getenv("CASSANDRA_HOST", "localhost")
 CASSANDRA_PORT = os.getenv("CASSANDRA_PORT", "9042")
 CASSANDRA_KEYSPACE = os.getenv("CASSANDRA_KEYSPACE", "search")
 
-# ELASTICSEARCH
-ES_HOST = os.getenv("ES_HOST", "localhost")
-ES_PORT = os.getenv("ES_PORT", "9200")
-ES_INDEX = os.getenv("ES_INDEX", "search")
-
 # CRAWLER
 _seed_urls_raw = os.getenv("SEED_URLS", "http://localhost:20000")
 SEED_URLS: list[str] = [url.strip() for url in _seed_urls_raw.split(",") if url.strip()]
@@ -27,9 +22,6 @@ USER_AGENT = os.getenv("USER_AGENT", "MyCrawler/1.0")
 
 CRAWL_DELAY = float(os.getenv("CRAWL_DELAY", "1.0"))
 MAX_CRAWL_DELAY = float(os.getenv("MAX_CRAWL_DELAY", "30.0"))
-
-# INDEXING
-INDEX_MAX_RETRIES = int(os.getenv("INDEX_MAX_RETRIES", "3"))
 
 # RETRIES
 MAX_RETRIES = int(os.getenv("MAX_RETRIES", "3"))

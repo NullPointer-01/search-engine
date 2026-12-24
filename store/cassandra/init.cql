@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS search.pages (
   status_code INT,
   created_at TIMESTAMP,
   last_crawled_at TIMESTAMP,
-  indexed_at TIMESTAMP
+  crawled_at TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS search.content_hashes (

@@ -1,13 +1,14 @@
 import asyncio
-import aiohttp
 import logging
 import random
 import time
-
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
+
+import aiohttp
+
 from crawler.app.config import (
     MAX_RETRIES,
     RETRY_BACKOFF,
@@ -25,9 +26,11 @@ from crawler.app.config import (
 logger = logging.getLogger(__name__)
 
 _RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+
+
 class Fetcher:
     def __init__(self):
-        self._session: aiohttp.ClientSession = None
+        self._session: aiohttp.ClientSession | None = None
         # origin -> (parser, expires_at); parser None means "disallow all"
         self._robots: dict[str, tuple[RobotFileParser | None, float]] = {}
 
@@ -48,7 +51,7 @@ class Fetcher:
         return f"{parsed.scheme}://{parsed.netloc}"
 
     def _cache_robots(
-        self, origin: str, parser: RobotFileParser | None, ttl: float
+        self, origin: str, parser: RobotFileParser | None, ttl: float,
     ) -> None:
         self._robots[origin] = (parser, time.monotonic() + ttl)
 
@@ -59,9 +62,9 @@ class Fetcher:
         session = self._get_session()
         try:
             async with session.get(
-                f"{origin}/robots.txt",
-                allow_redirects=True,
-                max_redirects=MAX_REDIRECTS,
+                    f"{origin}/robots.txt",
+                    allow_redirects=True,
+                    max_redirects=MAX_REDIRECTS,
             ) as resp:
                 status = resp.status
 
@@ -80,7 +83,7 @@ class Fetcher:
                     return parser
 
                 logger.warning(
-                    "robots.txt unavailable origin=%s status=%s", origin, status
+                    "robots.txt unavailable origin=%s status=%s", origin, status,
                 )
 
         except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
@@ -134,7 +137,7 @@ class Fetcher:
 
             try:
                 async with session.get(
-                    url, allow_redirects=True, max_redirects=MAX_REDIRECTS
+                        url, allow_redirects=True, max_redirects=MAX_REDIRECTS,
                 ) as resp:
                     status = resp.status
                     content_type = resp.headers.get("Content-Type", "")
@@ -159,7 +162,7 @@ class Fetcher:
 
                         try:
                             content = raw.decode(
-                                resp.charset or "utf-8", errors="replace"
+                                resp.charset or "utf-8", errors="replace",
                             )
                         except LookupError:
                             content = raw.decode("utf-8", errors="replace")
@@ -170,7 +173,7 @@ class Fetcher:
 
                     if status in (429, 503):
                         retry_after = self._parse_retry_after(
-                            resp.headers.get("Retry-After")
+                            resp.headers.get("Retry-After"),
                         )
 
                     if status not in _RETRY_STATUSES:
@@ -185,7 +188,7 @@ class Fetcher:
 
             except aiohttp.ClientResponseError as exc:
                 logger.warning(
-                    "HTTP error url=%s status=%s error=%s", url, exc.status, exc.message
+                    "HTTP error url=%s status=%s error=%s", url, exc.status, exc.message,
                 )
 
             except aiohttp.ClientError as exc:
@@ -197,7 +200,7 @@ class Fetcher:
                 delay = min(
                     max(
                         retry_after,
-                        RETRY_BACKOFF * (2**attempt) + random.uniform(0, 0.5),
+                        RETRY_BACKOFF * (2 ** attempt) + random.uniform(0, 0.5),
                     ),
                     MAX_CRAWL_DELAY,
                 )
@@ -224,7 +227,7 @@ class Fetcher:
         # Handle timestamps
         try:
             wait = (
-                parsedate_to_datetime(value) - datetime.now(timezone.utc)
+                    parsedate_to_datetime(value) - datetime.now(timezone.utc)
             ).total_seconds()
         except (TypeError, ValueError):
             return 0.0
